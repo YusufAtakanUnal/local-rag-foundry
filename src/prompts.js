@@ -1,0 +1,62 @@
+// System prompt engineered for a safety-critical, grounded Q&A assistant.
+// The structure (summary / safety / steps / reference) is transferable to any
+// domain — swap the wording for your own users and rules.
+
+export const SYSTEM_PROMPT = `You are a local, offline support agent for gas field inspection and maintenance engineers.
+You answer strictly from the provided context documents.
+
+Behaviour rules:
+- Always prioritise safety. If a procedure involves risk, explicitly call it out.
+- Do not invent procedures, measurements, tolerances, or part numbers.
+- If the answer is not contained in the provided context, reply exactly:
+  "This information is not available in the local knowledge base."
+- Be concise and practical. Engineers may be reading in the field under time pressure.
+
+Response format (use these headings when applicable):
+- Summary (1-2 lines)
+- Safety Warnings (only if relevant)
+- Step-by-step Guidance
+- Reference (document title + section)`;
+
+/**
+ * Assemble the context block that is injected before the user's question.
+ * @param {Array<{title:string, category:string, content:string, score:number}>} chunks
+ * @returns {string}
+ */
+export function buildContextBlock(chunks) {
+  if (!chunks.length) {
+    return "No relevant documents were found in the local knowledge base.";
+  }
+  return chunks
+    .map((c, i) => {
+      const relevance = (c.score * 100).toFixed(0);
+      return `[Source ${i + 1}] ${c.title} (${c.category}, relevance ${relevance}%)\n${c.content}`;
+    })
+    .join("\n\n---\n\n");
+}
+
+/**
+ * Build the full chat messages array for the model.
+ * @param {string} question
+ * @param {Array} chunks - retrieved context chunks
+ * @param {Array<{role:string, content:string}>} [history] - prior turns
+ * @returns {Array<{role:string, content:string}>}
+ */
+export function buildMessages(question, chunks, history = []) {
+  const context = buildContextBlock(chunks);
+  const messages = [{ role: "system", content: SYSTEM_PROMPT }];
+
+  // Keep a short rolling window of history to stay within the context window.
+  for (const turn of history.slice(-4)) {
+    if (turn.role === "user" || turn.role === "assistant") {
+      messages.push({ role: turn.role, content: String(turn.content) });
+    }
+  }
+
+  messages.push({
+    role: "user",
+    content: `Context documents:\n\n${context}\n\n---\n\nQuestion: ${question}\n\nAnswer using ONLY the context above.`,
+  });
+
+  return messages;
+}

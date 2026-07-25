@@ -1,0 +1,38 @@
+// Central configuration for the local RAG assistant.
+// Tune these values to adapt the assistant to your own document set.
+
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const rootDir = path.resolve(__dirname, "..");
+
+export const config = {
+  // --- Server ---
+  host: process.env.HOST || "127.0.0.1",
+  port: Number(process.env.PORT || 3000),
+
+  // --- Paths ---
+  rootDir,
+  docsDir: path.join(rootDir, "docs"),
+  dataDir: path.join(rootDir, "data"),
+  dbPath: path.join(rootDir, "data", "knowledge.db"),
+  publicDir: path.join(rootDir, "public"),
+
+  // --- Retrieval (RAG) ---
+  chunkSize: 200, // approx. tokens per chunk (word-based heuristic)
+  chunkOverlap: 25, // overlapping tokens between consecutive chunks
+  topK: 3, // number of chunks retrieved and injected per query
+
+  // --- Foundry Local (on-device LLM) ---
+  // Alias resolved by the Foundry Local catalog; the SDK picks the best
+  // hardware variant (CPU / GPU / NPU) automatically.
+  model: process.env.FOUNDRY_MODEL || "phi-3.5-mini",
+  appName: "local-rag-foundry",
+
+  // Generation parameters
+  temperature: 0.2,
+  maxTokens: 800,
+};
+
+export default config;

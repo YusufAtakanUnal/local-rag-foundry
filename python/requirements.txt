@@ -1,0 +1,4 @@
+# Retrieval + ingestion need NO third-party packages (pure Python + stdlib sqlite3).
+# These are only required for on-device answer generation via Foundry Local:
+foundry-local-sdk>=0.4.0
+openai>=1.40.0

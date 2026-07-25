@@ -1,0 +1,31 @@
+{
+  "name": "local-rag-foundry",
+  "version": "1.0.0",
+  "description": "Fully offline RAG-powered Q&A support agent using Foundry Local, SQLite and TF-IDF retrieval.",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "ingest": "node scripts/ingest.js",
+    "reset": "node scripts/ingest.js --reset",
+    "test": "node --test"
+  },
+  "keywords": [
+    "rag",
+    "foundry-local",
+    "offline",
+    "ai",
+    "sqlite",
+    "tf-idf"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "better-sqlite3": "^11.8.1",
+    "express": "^4.21.2",
+    "foundry-local-sdk": "^0.4.0",
+    "openai": "^4.77.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
