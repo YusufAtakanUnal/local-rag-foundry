@@ -63,10 +63,27 @@ cd python
 python -m unittest discover -s tests
 ```
 
+## Retrieval modes: TF-IDF or embeddings
+
+| Mode | How it works | Needs a model? |
+|------|--------------|----------------|
+| `tfidf` (default) | Keyword TF-IDF + cosine | No |
+| `embeddings` | Neural semantic search via a Foundry Local embedding model (`qwen3-embedding-0.6b`) | Yes, for vectors |
+
+```powershell
+$env:RETRIEVAL = "embeddings"   # re-ingest so vectors are computed
+python ingest.py
+python app.py
+```
+
+Embeddings mode falls back to TF-IDF automatically when the model or stored
+vectors are unavailable, so the assistant always works.
+
 ## How it maps to the curriculum
 
-- **Week 2** — embeddings/vector search concept realised as transparent TF-IDF
-  vectors you can print and inspect (`rag/tfidf.py`).
+- **Week 2** — embeddings & vector search: transparent TF-IDF vectors you can
+  print and inspect (`rag/tfidf.py`), plus a real neural-embedding mode via a
+  Foundry Local embedding model (`rag/embeddings.py`, `RETRIEVAL=embeddings`).
 - **Week 3** — `ingest.py` chunks documents and stores vectors in SQLite;
   `VectorStore.search()` is the retrieval function.
 - **Week 4** — `rag/chat_engine.py` augments the prompt and calls the on-device

@@ -1,7 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { tokenize, termFrequency, computeIdf, tfidfVector, cosineSimilarity } from "../src/tfidf.js";
+import {
+  tokenize,
+  termFrequency,
+  computeIdf,
+  tfidfVector,
+  cosineSimilarity,
+  cosineDense,
+} from "../src/tfidf.js";
 
 test("tokenize lowercases, strips punctuation and stopwords", () => {
   const toks = tokenize("The Gas leak, detected! at valve.");
@@ -39,4 +46,11 @@ test("tfidfVector applies idf weighting", () => {
   const vec = tfidfVector(termFrequency("gas leak leak"), idf);
   assert.equal(vec.get("gas"), 0.5); // 1 * 0.5
   assert.equal(vec.get("leak"), 4); // 2 * 2
+});
+
+test("cosineDense: identical=1, orthogonal=0, mismatched length=0", () => {
+  assert.ok(Math.abs(cosineDense([1, 2, 3], [1, 2, 3]) - 1) < 1e-9);
+  assert.equal(cosineDense([1, 0], [0, 1]), 0);
+  assert.equal(cosineDense([1, 2, 3], [1, 2]), 0);
+  assert.ok(cosineDense([1, 1, 0], [1, 0, 0]) > 0);
 });

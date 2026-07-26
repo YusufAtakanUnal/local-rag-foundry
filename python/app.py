@@ -11,7 +11,9 @@ from __future__ import annotations
 
 import sys
 
+import config
 from rag.chat_engine import ChatEngine
+from rag.embeddings import EmbeddingClient
 from rag.foundry_client import FoundryClient
 from rag.vector_store import VectorStore
 
@@ -48,9 +50,18 @@ def main() -> None:
     model = FoundryClient()
     print("Loading local model… (retrieval works even if this is unavailable)")
     model.init()
-    print(f"Model status: {model.message}\n")
+    print(f"Model status: {model.message}")
 
-    engine = ChatEngine(store, model)
+    embedding_client = None
+    if config.RETRIEVAL == "embeddings":
+        embedding_client = EmbeddingClient()
+        embedding_client.init()
+        print(f"Retrieval: embeddings — {embedding_client.message}")
+    else:
+        print("Retrieval: tfidf")
+    print()
+
+    engine = ChatEngine(store, model, embedding_client=embedding_client)
     history: list[dict] = []
 
     # Single-shot mode: question passed as command-line arguments.

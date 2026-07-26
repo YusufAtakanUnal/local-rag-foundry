@@ -14,6 +14,7 @@ import config
 from rag.chunker import Chunk
 from rag.tfidf import (
     compute_idf,
+    cosine_dense,
     cosine_similarity,
     term_frequency,
     tfidf_vector,
@@ -41,11 +42,16 @@ class VectorStore:
                 category    TEXT NOT NULL DEFAULT 'General',
                 chunk_index INTEGER NOT NULL,
                 content     TEXT NOT NULL,
-                tf          TEXT NOT NULL
+                tf          TEXT NOT NULL,
+                embedding   TEXT
             );
             CREATE INDEX IF NOT EXISTS idx_chunks_doc ON chunks(doc_id);
             """
         )
+        # Add the embedding column to databases created before it existed.
+        cols = [r["name"] for r in self.conn.execute("PRAGMA table_info(chunks)").fetchall()]
+        if "embedding" not in cols:
+            self.conn.execute("ALTER TABLE chunks ADD COLUMN embedding TEXT")
         self.conn.commit()
 
     def clear(self) -> None:
@@ -58,15 +64,17 @@ class VectorStore:
         self.conn.commit()
         self._cache = None
 
-    def add_chunks(self, chunks: List[Chunk]) -> int:
+    def add_chunks(self, chunks: List[Chunk], embeddings: Optional[List[List[float]]] = None) -> int:
         rows = []
-        for c in chunks:
+        for i, c in enumerate(chunks):
             tf = term_frequency(c.content)
+            vec = embeddings[i] if embeddings and i < len(embeddings) and embeddings[i] else None
             rows.append((c.doc_id, c.title, c.category, c.chunk_index,
-                         c.content, json.dumps(tf)))
+                         c.content, json.dumps(tf),
+                         json.dumps(vec) if vec else None))
         self.conn.executemany(
-            "INSERT INTO chunks (doc_id, title, category, chunk_index, content, tf)"
-            " VALUES (?, ?, ?, ?, ?, ?)",
+            "INSERT INTO chunks (doc_id, title, category, chunk_index, content, tf, embedding)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?)",
             rows,
         )
         self.conn.commit()
@@ -75,6 +83,11 @@ class VectorStore:
 
     def count(self) -> int:
         return self.conn.execute("SELECT COUNT(*) AS n FROM chunks").fetchone()["n"]
+
+    def embedding_count(self) -> int:
+        return self.conn.execute(
+            "SELECT COUNT(*) AS n FROM chunks WHERE embedding IS NOT NULL"
+        ).fetchone()["n"]
 
     def list_documents(self) -> List[dict]:
         rows = self.conn.execute(
@@ -87,7 +100,7 @@ class VectorStore:
         if self._cache is not None:
             return self._cache
         rows = self.conn.execute(
-            "SELECT id, doc_id, title, category, chunk_index, content, tf FROM chunks"
+            "SELECT id, doc_id, title, category, chunk_index, content, tf, embedding FROM chunks"
         ).fetchall()
 
         tf_maps = [Counter(json.loads(r["tf"])) for r in rows]
@@ -106,6 +119,7 @@ class VectorStore:
                 "chunk_index": r["chunk_index"],
                 "content": r["content"],
                 "vector": tfidf_vector(tf, idf),
+                "embedding": json.loads(r["embedding"]) if r["embedding"] else None,
             })
         self._cache = {"records": records, "inverted": inverted, "idf": idf}
         return self._cache
@@ -133,9 +147,36 @@ class VectorStore:
                 scored.append({**rec, "score": score})
 
         scored.sort(key=lambda r: r["score"], reverse=True)
-        for r in scored:
-            r.pop("vector", None)
-        return scored[:top_k]
+        return [self._clean(r) for r in scored[:top_k]]
+
+    def search_by_vector(self, query_vector: List[float], top_k: int = config.TOP_K) -> List[dict]:
+        """Semantic retrieval by embedding vector (curriculum Weeks 2-3).
+
+        Brute-force cosine over every chunk that has a stored embedding.
+        """
+        cache = self._ensure_cache()
+        records = cache["records"]
+        if not query_vector or not records:
+            return []
+
+        scored = []
+        for rec in records:
+            emb = rec.get("embedding")
+            if not emb:
+                continue
+            score = cosine_dense(query_vector, emb)
+            if score > 0:
+                scored.append({**rec, "score": score})
+
+        scored.sort(key=lambda r: r["score"], reverse=True)
+        return [self._clean(r) for r in scored[:top_k]]
+
+    @staticmethod
+    def _clean(rec: dict) -> dict:
+        rec = dict(rec)
+        rec.pop("vector", None)
+        rec.pop("embedding", None)
+        return rec
 
     def close(self) -> None:
         self.conn.close()

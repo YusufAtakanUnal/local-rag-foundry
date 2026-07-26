@@ -60,6 +60,21 @@ class TestVectorStore(unittest.TestCase):
         self.assertTrue(all(d["chunks"] == 1 for d in docs))
         s.close()
 
+    def test_add_embeddings_and_search_by_vector(self):
+        s = VectorStore(":memory:")
+        s.add_chunks(sample(), [[1, 0, 0], [0, 1, 0], [0, 0, 1]])
+        self.assertEqual(s.embedding_count(), 3)
+        results = s.search_by_vector([0.9, 0.1, 0], 2)
+        self.assertEqual(results[0]["doc_id"], "leak")
+        self.assertGreater(results[0]["score"], 0)
+        s.close()
+
+    def test_search_by_vector_empty_without_embeddings(self):
+        s = self.store()
+        self.assertEqual(s.embedding_count(), 0)
+        self.assertEqual(s.search_by_vector([1, 0, 0]), [])
+        s.close()
+
 
 class _FakeModel:
     ready = True
@@ -107,6 +122,50 @@ class TestChatEngine(unittest.TestCase):
         events = list(engine.ask("photosynthesis chlorophyll biology"))
         tokens = "".join(e["text"] for e in events if e["type"] == "token")
         self.assertIn("not available in the local knowledge base", tokens)
+        s.close()
+
+
+class _FakeEmbeddings:
+    ready = True
+
+    def __init__(self, vector):
+        self._vector = vector
+
+    def embed_one(self, text):
+        return self._vector
+
+
+class TestRetrievalModes(unittest.TestCase):
+    def _store(self):
+        s = VectorStore(":memory:")
+        # leak -> [1,0], valve -> [0,1]
+        s.add_chunks(sample()[:2], [[1, 0], [0, 1]])
+        return s
+
+    def test_embeddings_mode_uses_vector_search(self):
+        s = self._store()
+        engine = ChatEngine(s, _FakeModel(),
+                            embedding_client=_FakeEmbeddings([0.05, 1]),
+                            mode="embeddings")
+        sources = engine.retrieve("anything")
+        self.assertEqual(sources[0]["doc_id"], "valve")
+        s.close()
+
+    def test_embeddings_fallback_when_no_vectors(self):
+        s = VectorStore(":memory:")
+        s.add_chunks(sample()[:2])  # no embeddings
+        engine = ChatEngine(s, _FakeModel(),
+                            embedding_client=_FakeEmbeddings([0, 1]),
+                            mode="embeddings")
+        sources = engine.retrieve("gas leak detector")
+        self.assertEqual(sources[0]["doc_id"], "leak")  # TF-IDF path
+        s.close()
+
+    def test_default_mode_is_tfidf(self):
+        s = self._store()
+        engine = ChatEngine(s, _FakeModel(), mode="tfidf")
+        sources = engine.retrieve("valve grease fitting")
+        self.assertEqual(sources[0]["doc_id"], "valve")
         s.close()
 
 

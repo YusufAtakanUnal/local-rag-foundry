@@ -78,3 +78,27 @@ test("cache rebuilds after insert so new docs are searchable", () => {
   assert.ok(res.length >= 1 && res[0].docId === "ppe");
   store.close();
 });
+
+test("addChunks stores embeddings and searchByVector ranks by cosine", () => {
+  const store = freshStore();
+  const embeddings = [
+    [1, 0, 0], // leak
+    [0, 1, 0], // valve
+    [0, 0, 1], // ppe
+  ];
+  store.addChunks(SAMPLE, embeddings);
+  assert.equal(store.embeddingCount(), 3);
+
+  const results = store.searchByVector([0.9, 0.1, 0], 2);
+  assert.equal(results[0].docId, "leak");
+  assert.ok(results[0].score > 0);
+  store.close();
+});
+
+test("searchByVector returns empty when no embeddings stored", () => {
+  const store = freshStore();
+  store.addChunks(SAMPLE); // no embeddings
+  assert.equal(store.embeddingCount(), 0);
+  assert.deepEqual(store.searchByVector([1, 0, 0]), []);
+  store.close();
+});

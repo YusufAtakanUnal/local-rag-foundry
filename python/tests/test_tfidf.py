@@ -7,6 +7,7 @@ from rag.tfidf import (
     compute_idf,
     tfidf_vector,
     cosine_similarity,
+    cosine_dense,
 )
 
 
@@ -42,6 +43,12 @@ class TestTfidf(unittest.TestCase):
         vec = tfidf_vector(term_frequency("gas leak leak"), idf)
         self.assertEqual(vec["gas"], 0.5)
         self.assertEqual(vec["leak"], 4.0)
+
+    def test_cosine_dense(self):
+        self.assertAlmostEqual(cosine_dense([1, 2, 3], [1, 2, 3]), 1.0, places=9)
+        self.assertEqual(cosine_dense([1, 0], [0, 1]), 0.0)
+        self.assertEqual(cosine_dense([1, 2, 3], [1, 2]), 0.0)  # length mismatch
+        self.assertGreater(cosine_dense([1, 1, 0], [1, 0, 0]), 0.0)
 
 
 if __name__ == "__main__":

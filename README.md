@@ -109,13 +109,36 @@ a document with the same id replaces its previous chunks.
 npm test        # node:test — chunker, tf-idf, vector store
 ```
 
+## Retrieval modes: TF-IDF or embeddings
+
+Two interchangeable retrieval strategies are built in:
+
+| Mode | How it works | Needs a model? |
+|------|--------------|----------------|
+| `tfidf` (default) | Keyword TF-IDF + cosine over an inverted index | No — fully offline, zero downloads |
+| `embeddings` | Neural semantic search using a Foundry Local embedding model (`qwen3-embedding-0.6b`), vectors stored in SQLite | Yes, for generating vectors |
+
+`tfidf` follows the blog's approach; `embeddings` covers the curriculum's
+semantic-vector-search learning goal. **Embeddings mode gracefully falls back to
+TF-IDF** whenever the embedding model or stored vectors are unavailable, so the
+app always works.
+
+```powershell
+# Enable semantic retrieval (re-ingest so vectors are computed and stored):
+$env:RETRIEVAL = "embeddings"
+npm run ingest
+npm start
+```
+
 ## Configuration via env vars
 
-| Variable        | Default        | Meaning                          |
-|-----------------|----------------|----------------------------------|
-| `PORT`          | `3000`         | HTTP port                        |
-| `HOST`          | `127.0.0.1`    | Bind address                     |
-| `FOUNDRY_MODEL` | `phi-3.5-mini` | Foundry Local model alias        |
+| Variable          | Default              | Meaning                                   |
+|-------------------|----------------------|-------------------------------------------|
+| `PORT`            | `3000`               | HTTP port                                 |
+| `HOST`            | `127.0.0.1`          | Bind address                              |
+| `FOUNDRY_MODEL`   | `phi-3.5-mini`       | Foundry Local chat model alias            |
+| `RETRIEVAL`       | `tfidf`              | Retrieval strategy: `tfidf` or `embeddings` |
+| `EMBEDDING_MODEL` | `qwen3-embedding-0.6b` | Foundry Local embedding model alias     |
 
 ## License
 

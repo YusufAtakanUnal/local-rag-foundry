@@ -24,6 +24,14 @@ export const config = {
   chunkOverlap: 25, // overlapping tokens between consecutive chunks
   topK: 3, // number of chunks retrieved and injected per query
 
+  // Retrieval strategy:
+  //   "tfidf"      — keyword TF-IDF + cosine (default, zero-dependency, offline)
+  //   "embeddings" — neural semantic search via a Foundry Local embedding model
+  // "embeddings" gracefully falls back to TF-IDF when the embedding model or
+  // stored vectors are unavailable, so retrieval always works.
+  retrieval: (process.env.RETRIEVAL || "tfidf").toLowerCase(),
+  embeddingModel: process.env.EMBEDDING_MODEL || "qwen3-embedding-0.6b",
+
   // --- Foundry Local (on-device LLM) ---
   // Alias resolved by the Foundry Local catalog; the SDK picks the best
   // hardware variant (CPU / GPU / NPU) automatically.

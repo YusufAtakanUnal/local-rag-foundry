@@ -10,7 +10,13 @@ import path from "node:path";
 import Database from "better-sqlite3";
 
 import { config } from "./config.js";
-import { termFrequency, computeIdf, tfidfVector, cosineSimilarity } from "./tfidf.js";
+import {
+  termFrequency,
+  computeIdf,
+  tfidfVector,
+  cosineSimilarity,
+  cosineDense,
+} from "./tfidf.js";
 
 export class VectorStore {
   /** @param {string} [dbPath] */
@@ -21,8 +27,8 @@ export class VectorStore {
     this._migrate();
 
     this._insertStmt = this.db.prepare(
-      `INSERT INTO chunks (doc_id, title, category, chunk_index, content, tf)
-       VALUES (@docId, @title, @category, @chunkIndex, @content, @tf)`
+      `INSERT INTO chunks (doc_id, title, category, chunk_index, content, tf, embedding)
+       VALUES (@docId, @title, @category, @chunkIndex, @content, @tf, @embedding)`
     );
 
     // Lazily-built retrieval cache (invalidated on every write).
@@ -38,10 +44,16 @@ export class VectorStore {
         category    TEXT NOT NULL DEFAULT 'General',
         chunk_index INTEGER NOT NULL,
         content     TEXT NOT NULL,
-        tf          TEXT NOT NULL
+        tf          TEXT NOT NULL,
+        embedding   TEXT
       );
       CREATE INDEX IF NOT EXISTS idx_chunks_doc ON chunks(doc_id);
     `);
+    // Add the embedding column to databases created before it existed.
+    const cols = this.db.prepare("PRAGMA table_info(chunks)").all();
+    if (!cols.some((c) => c.name === "embedding")) {
+      this.db.exec("ALTER TABLE chunks ADD COLUMN embedding TEXT;");
+    }
   }
 
   /** Remove every chunk (used by `npm run reset`). */
@@ -59,12 +71,14 @@ export class VectorStore {
   /**
    * Insert an array of chunk records (from chunker.documentToChunks).
    * @param {Array<{docId,title,category,chunkIndex,content}>} chunks
+   * @param {number[][]|null} [embeddings] - optional dense vectors, one per chunk
    * @returns {number} count inserted
    */
-  addChunks(chunks) {
+  addChunks(chunks, embeddings = null) {
     const insertMany = this.db.transaction((rows) => {
-      for (const row of rows) {
+      rows.forEach((row, i) => {
         const tf = termFrequency(row.content);
+        const vec = embeddings && embeddings[i] ? embeddings[i] : null;
         this._insertStmt.run({
           docId: row.docId,
           title: row.title,
@@ -72,12 +86,20 @@ export class VectorStore {
           chunkIndex: row.chunkIndex,
           content: row.content,
           tf: JSON.stringify(Object.fromEntries(tf)),
+          embedding: vec ? JSON.stringify(vec) : null,
         });
-      }
+      });
     });
     insertMany(chunks);
     this._cache = null;
     return chunks.length;
+  }
+
+  /** @returns {number} chunks that have a stored embedding vector */
+  embeddingCount() {
+    return this.db
+      .prepare("SELECT COUNT(*) AS n FROM chunks WHERE embedding IS NOT NULL")
+      .get().n;
   }
 
   /** @returns {number} total chunk count */
@@ -101,7 +123,7 @@ export class VectorStore {
     if (this._cache) return this._cache;
 
     const rows = this.db
-      .prepare("SELECT id, doc_id, title, category, chunk_index, content, tf FROM chunks")
+      .prepare("SELECT id, doc_id, title, category, chunk_index, content, tf, embedding FROM chunks")
       .all();
 
     const tfMaps = rows.map((r) => new Map(Object.entries(JSON.parse(r.tf))));
@@ -123,6 +145,7 @@ export class VectorStore {
         chunkIndex: r.chunk_index,
         content: r.content,
         vector: tfidfVector(tf, idf),
+        embedding: r.embedding ? JSON.parse(r.embedding) : null,
       };
     });
 
@@ -155,6 +178,38 @@ export class VectorStore {
     for (const i of candidates) {
       const rec = records[i];
       const score = cosineSimilarity(queryVec, rec.vector);
+      if (score > 0) {
+        scored.push({
+          docId: rec.docId,
+          title: rec.title,
+          category: rec.category,
+          chunkIndex: rec.chunkIndex,
+          content: rec.content,
+          score,
+        });
+      }
+    }
+
+    scored.sort((a, b) => b.score - a.score);
+    return scored.slice(0, topK);
+  }
+
+  /**
+   * Semantic retrieval by embedding vector (curriculum Weeks 2–3).
+   * Brute-force cosine over every chunk that has a stored embedding — suitable
+   * for the small-to-medium collections this project targets.
+   * @param {number[]} queryVector
+   * @param {number} [topK]
+   * @returns {Array<{docId,title,category,chunkIndex,content,score}>}
+   */
+  searchByVector(queryVector, topK = config.topK) {
+    const { records } = this._ensureCache();
+    if (!queryVector || records.length === 0) return [];
+
+    const scored = [];
+    for (const rec of records) {
+      if (!rec.embedding) continue;
+      const score = cosineDense(queryVector, rec.embedding);
       if (score > 0) {
         scored.push({
           docId: rec.docId,

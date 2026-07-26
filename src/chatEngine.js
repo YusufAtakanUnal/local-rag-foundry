@@ -17,10 +17,32 @@ export class ChatEngine {
   /**
    * @param {import("./vectorStore.js").VectorStore} store
    * @param {import("./foundryClient.js").FoundryClient} model
+   * @param {{ embeddingClient?: object, mode?: string }} [options]
    */
-  constructor(store, model) {
+  constructor(store, model, options = {}) {
     this.store = store;
     this.model = model;
+    this.embeddingClient = options.embeddingClient || null;
+    this.mode = options.mode || config.retrieval;
+  }
+
+  /**
+   * Retrieve context chunks using the configured strategy, falling back to
+   * TF-IDF whenever semantic embeddings are unavailable.
+   * @param {string} q
+   * @returns {Promise<Array>}
+   */
+  async retrieve(q) {
+    if (this.mode === "embeddings" && this.embeddingClient?.ready && this.store.embeddingCount() > 0) {
+      try {
+        const queryVector = await this.embeddingClient.embedOne(q);
+        const results = this.store.searchByVector(queryVector, config.topK);
+        if (results.length > 0) return results;
+      } catch {
+        /* fall through to TF-IDF */
+      }
+    }
+    return this.store.search(q, config.topK);
   }
 
   /**
@@ -37,7 +59,7 @@ export class ChatEngine {
     }
 
     // 1. Retrieve
-    const sources = this.store.search(q, config.topK);
+    const sources = await this.retrieve(q);
     yield { type: "sources", sources: sources.map(toSourceView) };
 
     // 2. Short-circuit when nothing relevant was found — never hallucinate.

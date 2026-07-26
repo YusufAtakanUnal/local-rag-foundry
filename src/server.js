@@ -10,6 +10,7 @@ import express from "express";
 import { config } from "./config.js";
 import { VectorStore } from "./vectorStore.js";
 import { foundryClient } from "./foundryClient.js";
+import { EmbeddingClient } from "./embeddings.js";
 import { ChatEngine } from "./chatEngine.js";
 import { documentToChunks } from "./chunker.js";
 
@@ -29,11 +30,11 @@ function sendSse(res, data) {
 /**
  * Build the Express app around a given store + model. Exposed as a factory so
  * tests can inject an in-memory store and a fake model.
- * @param {{ store: VectorStore, model: import("./foundryClient.js").FoundryClient }} deps
+ * @param {{ store: VectorStore, model: import("./foundryClient.js").FoundryClient, embeddingClient?: object }} deps
  * @returns {import("express").Express}
  */
-export function createApp({ store, model }) {
-  const engine = new ChatEngine(store, model);
+export function createApp({ store, model, embeddingClient = null }) {
+  const engine = new ChatEngine(store, model, { embeddingClient });
 
   const app = express();
   app.use(express.json({ limit: "8mb" }));
@@ -121,12 +122,22 @@ export function createApp({ store, model }) {
 /** Start the production server with the real store + Foundry Local client. */
 export function start() {
   const store = new VectorStore();
-  const app = createApp({ store, model: foundryClient });
+
+  // Semantic retrieval is opt-in via RETRIEVAL=embeddings; it needs vectors in
+  // the store (built by `npm run ingest` with the same setting).
+  let embeddingClient = null;
+  if (config.retrieval === "embeddings") {
+    embeddingClient = new EmbeddingClient();
+    embeddingClient.init();
+  }
+
+  const app = createApp({ store, model: foundryClient, embeddingClient });
 
   app.listen(config.port, config.host, () => {
     const chunks = store.count();
     console.log(`\n  Local RAG assistant running at http://${config.host}:${config.port}`);
     console.log(`  Knowledge base: ${chunks} chunk(s) indexed`);
+    console.log(`  Retrieval mode: ${config.retrieval}`);
     if (chunks === 0) {
       console.log("  ⚠️  No documents indexed yet — run `npm run ingest` first.");
     }

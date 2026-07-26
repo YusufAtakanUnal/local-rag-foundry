@@ -61,3 +61,17 @@ def cosine_similarity(a: Dict[str, float], b: Dict[str, float]) -> float:
     mag_a = math.sqrt(sum(w * w for w in a.values()))
     mag_b = math.sqrt(sum(w * w for w in b.values()))
     return dot / (mag_a * mag_b)
+
+
+def cosine_dense(a: List[float], b: List[float]) -> float:
+    """Cosine similarity between two dense numeric vectors (neural embeddings)."""
+    if not a or not b or len(a) != len(b):
+        return 0.0
+    dot = mag_a = mag_b = 0.0
+    for x, y in zip(a, b):
+        dot += x * y
+        mag_a += x * x
+        mag_b += y * y
+    if mag_a == 0 or mag_b == 0:
+        return 0.0
+    return dot / (math.sqrt(mag_a) * math.sqrt(mag_b))

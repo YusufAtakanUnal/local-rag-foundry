@@ -19,6 +19,14 @@ CHUNK_SIZE = 200      # approx. words per chunk
 CHUNK_OVERLAP = 25    # overlapping words between chunks
 TOP_K = 3             # chunks retrieved per query
 
+# Retrieval strategy:
+#   "tfidf"      — keyword TF-IDF + cosine (default, zero-dependency, offline)
+#   "embeddings" — neural semantic search via a Foundry Local embedding model
+# "embeddings" gracefully falls back to TF-IDF when the model or stored vectors
+# are unavailable, so retrieval always works.
+RETRIEVAL = os.getenv("RETRIEVAL", "tfidf").lower()
+EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "qwen3-embedding-0.6b")
+
 # --- Foundry Local (on-device LLM) ---
 MODEL_ALIAS = os.getenv("FOUNDRY_MODEL", "phi-3.5-mini")
 TEMPERATURE = 0.2
