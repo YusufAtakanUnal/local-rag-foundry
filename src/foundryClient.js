@@ -61,6 +61,11 @@ export class FoundryClient {
   }
 
   async _doInit() {
+    // Fast path: connect straight to an already-running daemon endpoint.
+    if (config.foundryEndpoint) {
+      return this._connectDirect();
+    }
+
     this._set("starting", "Loading Foundry Local SDK…");
 
     let FoundryLocalManager, OpenAI;
@@ -95,6 +100,44 @@ export class FoundryClient {
     }
   }
 
+  /** Connect directly to a running Foundry Local OpenAI-compatible endpoint. */
+  async _connectDirect() {
+    this._set("starting", `Connecting to Foundry Local at ${config.foundryEndpoint}…`);
+    let OpenAI;
+    try {
+      ({ default: OpenAI } = await import("openai"));
+    } catch {
+      this._set("unavailable", "`openai` package not found. Run `npm install`.");
+      return;
+    }
+
+    const base = config.foundryEndpoint.replace(/\/+$/, "");
+    const baseURL = base.endsWith("/v1") ? base : `${base}/v1`;
+    this.openai = new OpenAI({ baseURL, apiKey: "not-required" });
+
+    try {
+      // Resolve the concrete model id the daemon serves. Prefer the one that
+      // matches config.model (by id, parent alias, or substring); otherwise
+      // fall back to the first available model.
+      const list = (await this.openai.models.list())?.data || [];
+      const wanted = config.model.toLowerCase();
+      const match = list.find(
+        (m) =>
+          m.id === config.model ||
+          m.parent === config.model ||
+          m.id?.toLowerCase().includes(wanted)
+      );
+      this.modelId = (match || list[0])?.id || config.model;
+      this._set("ready", `Offline Ready · ${this.modelId}`);
+    } catch (err) {
+      this._set(
+        "unavailable",
+        `Cannot reach Foundry Local at ${baseURL} (${String(err?.message || err)}). ` +
+          "Start it with `foundry model load ${config.model}` and check `foundry server status`."
+      );
+    }
+  }
+
   /**
    * Stream a chat completion as an async iterator of text deltas.
    * @param {Array<{role:string, content:string}>} messages
@@ -104,18 +147,83 @@ export class FoundryClient {
     if (!this.isReady()) {
       throw new Error(this.status.message || "Model is not ready.");
     }
-    const stream = await this.openai.chat.completions.create({
-      model: this.modelId,
-      messages,
-      temperature: config.temperature,
-      max_tokens: config.maxTokens,
-      stream: true,
-    });
-    for await (const part of stream) {
-      const delta = part?.choices?.[0]?.delta?.content;
-      if (delta) yield delta;
+    const self = this;
+    async function* raw() {
+      const stream = await self.openai.chat.completions.create({
+        model: self.modelId,
+        messages,
+        temperature: config.temperature,
+        max_tokens: config.maxTokens,
+        stream: true,
+      });
+      for await (const part of stream) {
+        const delta = part?.choices?.[0]?.delta?.content;
+        if (delta) yield delta;
+      }
     }
+    // Reasoning models (e.g. qwen3) emit a <think>…</think> block before the
+    // answer; hide it so only the final answer reaches the user.
+    yield* stripReasoning(raw());
   }
+}
+
+/** Length of the longest suffix of `buffer` that is a prefix of `tag`. */
+function partialTailLen(buffer, tag) {
+  const max = Math.min(buffer.length, tag.length - 1);
+  for (let k = max; k > 0; k--) {
+    if (buffer.slice(buffer.length - k) === tag.slice(0, k)) return k;
+  }
+  return 0;
+}
+
+/**
+ * Strip <think>…</think> reasoning blocks from a streamed token generator,
+ * handling tags that are split across chunk boundaries.
+ * @param {AsyncGenerator<string>} stream
+ * @returns {AsyncGenerator<string>}
+ */
+export async function* stripReasoning(stream) {
+  const OPEN = "<think>";
+  const CLOSE = "</think>";
+  let buffer = "";
+  let inThink = false;
+
+  for await (const delta of stream) {
+    buffer += delta;
+    let out = "";
+    let progress = true;
+    while (progress) {
+      progress = false;
+      if (!inThink) {
+        const i = buffer.indexOf(OPEN);
+        if (i !== -1) {
+          out += buffer.slice(0, i);
+          buffer = buffer.slice(i + OPEN.length);
+          inThink = true;
+          progress = true;
+        }
+      } else {
+        const j = buffer.indexOf(CLOSE);
+        if (j !== -1) {
+          buffer = buffer.slice(j + CLOSE.length);
+          inThink = false;
+          progress = true;
+        }
+      }
+    }
+    if (!inThink) {
+      const keep = partialTailLen(buffer, OPEN);
+      if (buffer.length > keep) {
+        out += buffer.slice(0, buffer.length - keep);
+        buffer = buffer.slice(buffer.length - keep);
+      }
+    } else {
+      // Drop reasoning text; keep only a possible partial closing tag.
+      buffer = buffer.slice(buffer.length - partialTailLen(buffer, CLOSE));
+    }
+    if (out) yield out;
+  }
+  if (!inThink && buffer) yield buffer;
 }
 
 function friendlyError(err) {

@@ -139,6 +139,32 @@ npm start
 | `FOUNDRY_MODEL`   | `phi-3.5-mini`       | Foundry Local chat model alias            |
 | `RETRIEVAL`       | `tfidf`              | Retrieval strategy: `tfidf` or `embeddings` |
 | `EMBEDDING_MODEL` | `qwen3-embedding-0.6b` | Foundry Local embedding model alias     |
+| `FOUNDRY_ENDPOINT`| _(unset)_            | Connect directly to a running daemon (see below) |
+
+## Connecting to an already-running Foundry Local daemon
+
+Normally the SDK starts the Foundry Local service for you. If your installed
+Foundry Local version and the npm SDK disagree on service management (you see
+"Failed to start the service"), start the daemon yourself and point the app at
+its OpenAI-compatible endpoint:
+
+```powershell
+foundry model load phi-3.5-mini      # loads the model into memory
+foundry server status                # shows the Web URL, e.g. http://127.0.0.1:63956
+
+$env:FOUNDRY_ENDPOINT = "http://127.0.0.1:63956"
+$env:FOUNDRY_MODEL    = "phi-3.5-mini"   # or any loaded model, e.g. qwen2.5-0.5b
+npm start
+```
+
+The status pill then reads **"Offline Ready"** and answers stream token by token.
+Reasoning models that emit `<think>…</think>` blocks are handled automatically —
+only the final answer reaches the UI.
+
+**Tip — model size vs. speed:** on a memory-constrained machine a small model
+like `qwen2.5-0.5b` responds in a few seconds, whereas `phi-3.5-mini` gives
+higher-quality answers but is slower to first token. Free up RAM (close heavy
+apps) for the best experience.
 
 ## License
 

@@ -38,6 +38,13 @@ export const config = {
   model: process.env.FOUNDRY_MODEL || "phi-3.5-mini",
   appName: "local-rag-foundry",
 
+  // Optional: connect directly to an already-running Foundry Local daemon's
+  // OpenAI-compatible endpoint instead of letting the SDK start the service.
+  // Useful when the installed Foundry Local version and the npm SDK disagree on
+  // service management. Find the URL with `foundry server status`.
+  //   e.g. FOUNDRY_ENDPOINT=http://127.0.0.1:63956
+  foundryEndpoint: process.env.FOUNDRY_ENDPOINT || null,
+
   // Generation parameters
   temperature: 0.2,
   maxTokens: 800,
