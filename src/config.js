@@ -48,6 +48,11 @@ export const config = {
   // Generation parameters
   temperature: 0.2,
   maxTokens: 800,
+  // Repetition penalties (0 = off by default; small values can help larger
+  // models avoid loops, but they degraded answer quality on the tiny models
+  // tested here, so they stay off unless explicitly set).
+  frequencyPenalty: Number(process.env.FREQUENCY_PENALTY ?? 0),
+  presencePenalty: Number(process.env.PRESENCE_PENALTY ?? 0),
 };
 
 export default config;

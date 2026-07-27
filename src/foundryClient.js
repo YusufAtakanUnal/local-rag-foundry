@@ -149,13 +149,18 @@ export class FoundryClient {
     }
     const self = this;
     async function* raw() {
-      const stream = await self.openai.chat.completions.create({
+      const params = {
         model: self.modelId,
         messages,
         temperature: config.temperature,
         max_tokens: config.maxTokens,
         stream: true,
-      });
+      };
+      // Only send penalties when explicitly enabled; some endpoints misbehave
+      // when they are present (even as 0).
+      if (config.frequencyPenalty) params.frequency_penalty = config.frequencyPenalty;
+      if (config.presencePenalty) params.presence_penalty = config.presencePenalty;
+      const stream = await self.openai.chat.completions.create(params);
       for await (const part of stream) {
         const delta = part?.choices?.[0]?.delta?.content;
         if (delta) yield delta;

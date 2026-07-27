@@ -36,6 +36,30 @@ export function buildContextBlock(chunks) {
 }
 
 /**
+ * Build messages that ask the model to translate a text into a target language.
+ * Used for the two-pass Turkish flow: generate a grounded English answer, then
+ * translate it (small local models translate far better than they free-generate
+ * Turkish).
+ * @param {string} text - the source text (an English answer)
+ * @param {"tr"|"en"} targetLang
+ * @returns {Array<{role:string, content:string}>}
+ */
+export function buildTranslationMessages(text, targetLang) {
+  const langName = targetLang === "tr" ? "Turkish" : "English";
+  return [
+    {
+      role: "system",
+      content:
+        `You are a professional translator. Translate the user's text into fluent, natural ${langName}. ` +
+        "Preserve line breaks, numbering and section headings. " +
+        "Keep every number, unit, measurement and percentage EXACTLY as in the source. " +
+        "Do not add, remove or explain anything. Output ONLY the translation.",
+    },
+    { role: "user", content: text },
+  ];
+}
+
+/**
  * Build the full chat messages array for the model.
  * @param {string} question
  * @param {Array} chunks - retrieved context chunks

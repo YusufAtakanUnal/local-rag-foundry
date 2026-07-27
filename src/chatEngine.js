@@ -8,7 +8,7 @@
 //   { type: "error",   message: "..." }    on failure
 
 import { config } from "./config.js";
-import { buildMessages } from "./prompts.js";
+import { buildMessages, buildTranslationMessages } from "./prompts.js";
 
 const NO_CONTEXT_REPLY = {
   en: "This information is not available in the local knowledge base.",
@@ -96,11 +96,28 @@ export class ChatEngine {
       return;
     }
 
-    // 4. Augment + Generate
-    const messages = buildMessages(q, sources, history, lang);
+    // 4. Augment + Generate.
+    // Small local models write good English but incoherent Turkish, so for
+    // Turkish we generate the grounded answer in English first, then translate
+    // it and stream only the translation (the English pass is never shown).
     try {
-      for await (const delta of this.model.streamChat(messages)) {
-        yield { type: "token", text: delta };
+      if (lang === "tr") {
+        let english = "";
+        for await (const delta of this.model.streamChat(
+          buildMessages(q, sources, history, "en")
+        )) {
+          english += delta;
+        }
+        const translation = buildTranslationMessages(english.trim(), "tr");
+        for await (const delta of this.model.streamChat(translation)) {
+          yield { type: "token", text: delta };
+        }
+      } else {
+        for await (const delta of this.model.streamChat(
+          buildMessages(q, sources, history, "en")
+        )) {
+          yield { type: "token", text: delta };
+        }
       }
       yield { type: "done" };
     } catch (err) {
