@@ -10,8 +10,17 @@
 import { config } from "./config.js";
 import { buildMessages } from "./prompts.js";
 
-const NO_CONTEXT_REPLY =
-  "This information is not available in the local knowledge base.";
+const NO_CONTEXT_REPLY = {
+  en: "This information is not available in the local knowledge base.",
+  tr: "Bu bilgi yerel bilgi tabanında bulunmuyor.",
+};
+
+const NOT_READY_NOTICE = {
+  en: (msg, passage, title) =>
+    `⚠️ The local model is not ready (${msg}).\n\nMost relevant passage found:\n\n"${passage}"\n\n— ${title}`,
+  tr: (msg, passage, title) =>
+    `⚠️ Yerel model hazır değil (${msg}).\n\nBulunan en alakalı bölüm:\n\n"${passage}"\n\n— ${title}`,
+};
 
 export class ChatEngine {
   /**
@@ -49,22 +58,27 @@ export class ChatEngine {
    * Run one RAG turn.
    * @param {string} question
    * @param {Array<{role:string, content:string}>} [history]
+   * @param {{ lang?: "en"|"tr", retrievalQuery?: string }} [options]
    * @returns {AsyncGenerator<object>}
    */
-  async *ask(question, history = []) {
+  async *ask(question, history = [], options = {}) {
     const q = (question || "").trim();
     if (!q) {
       yield { type: "error", message: "Empty question." };
       return;
     }
+    const lang = options.lang === "tr" ? "tr" : "en";
+    // Quick-action buttons pass an English retrieval query so Turkish demos
+    // still match the English knowledge base; the answer is written in `lang`.
+    const retrievalQ = (options.retrievalQuery || q).trim() || q;
 
     // 1. Retrieve
-    const sources = await this.retrieve(q);
+    const sources = await this.retrieve(retrievalQ);
     yield { type: "sources", sources: sources.map(toSourceView) };
 
     // 2. Short-circuit when nothing relevant was found — never hallucinate.
     if (sources.length === 0) {
-      for (const ch of NO_CONTEXT_REPLY) yield { type: "token", text: ch };
+      for (const ch of NO_CONTEXT_REPLY[lang]) yield { type: "token", text: ch };
       yield { type: "done" };
       return;
     }
@@ -72,17 +86,18 @@ export class ChatEngine {
     // 3. If the model is unavailable, still return the grounded sources so the
     //    engineer can read the source passages directly.
     if (!this.model.isReady()) {
-      const notice =
-        `⚠️ The local model is not ready (${this.model.getStatus().message}).\n\n` +
-        `Most relevant passage found:\n\n"${sources[0].content}"\n\n` +
-        `— ${sources[0].title}`;
+      const notice = NOT_READY_NOTICE[lang](
+        this.model.getStatus().message,
+        sources[0].content,
+        sources[0].title
+      );
       for (const ch of notice) yield { type: "token", text: ch };
       yield { type: "done" };
       return;
     }
 
     // 4. Augment + Generate
-    const messages = buildMessages(q, sources, history);
+    const messages = buildMessages(q, sources, history, lang);
     try {
       for await (const delta of this.model.streamChat(messages)) {
         yield { type: "token", text: delta };

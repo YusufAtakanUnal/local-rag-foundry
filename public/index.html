@@ -1,54 +1,36 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="tr">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Gas Field Support Agent · Offline RAG</title>
   <style>
     :root {
-      --bg: #0d1117;
-      --panel: #161b22;
-      --panel-2: #1c2330;
-      --border: #2a3441;
-      --text: #e6edf3;
-      --muted: #8b98a5;
-      --accent: #2f81f7;
-      --accent-2: #1f6feb;
-      --ok: #3fb950;
-      --warn: #d29922;
-      --err: #f85149;
-      --radius: 14px;
-      --font: 18px;
+      --bg: #0d1117; --panel: #161b22; --panel-2: #1c2330; --border: #2a3441;
+      --text: #e6edf3; --muted: #8b98a5; --accent: #2f81f7; --accent-2: #1f6feb;
+      --ok: #3fb950; --warn: #d29922; --err: #f85149; --radius: 14px; --font: 18px;
     }
     * { box-sizing: border-box; }
     html, body { height: 100%; margin: 0; }
     body {
-      background: var(--bg);
-      color: var(--text);
+      background: var(--bg); color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      font-size: var(--font);
-      line-height: 1.5;
-      display: flex;
-      flex-direction: column;
-      min-height: 100dvh;
+      font-size: var(--font); line-height: 1.5;
+      display: flex; flex-direction: column; min-height: 100dvh;
     }
-
     header {
       position: sticky; top: 0; z-index: 5;
       display: flex; align-items: center; gap: 12px;
-      padding: 14px 18px;
-      background: var(--panel);
-      border-bottom: 1px solid var(--border);
+      padding: 14px 18px; background: var(--panel); border-bottom: 1px solid var(--border);
     }
     header h1 { font-size: 1.05rem; margin: 0; font-weight: 700; }
     header .sub { color: var(--muted); font-size: 0.8rem; margin-top: 2px; }
     .spacer { flex: 1; }
-
     .status {
       display: inline-flex; align-items: center; gap: 8px;
-      padding: 6px 12px; border-radius: 999px;
-      background: var(--panel-2); border: 1px solid var(--border);
-      font-size: 0.82rem; white-space: nowrap; max-width: 52vw; overflow: hidden; text-overflow: ellipsis;
+      padding: 6px 12px; border-radius: 999px; background: var(--panel-2);
+      border: 1px solid var(--border); font-size: 0.82rem; white-space: nowrap;
+      max-width: 44vw; overflow: hidden; text-overflow: ellipsis;
     }
     .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); flex: none; }
     .dot.starting { background: var(--warn); animation: pulse 1.2s infinite; }
@@ -56,145 +38,169 @@
     .dot.unavailable { background: var(--err); }
     @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
 
+    /* Language toggle */
+    .lang { display: inline-flex; border: 1px solid var(--border); border-radius: 999px; overflow: hidden; }
+    .lang button {
+      background: var(--panel-2); color: var(--muted); border: none; cursor: pointer;
+      min-width: 40px; min-height: 44px; font-size: 0.8rem; font-weight: 700; padding: 0 10px;
+    }
+    .lang button.active { background: var(--accent); color: #fff; }
+
     .iconbtn {
-      background: var(--panel-2); color: var(--text);
-      border: 1px solid var(--border); border-radius: 10px;
-      min-width: 44px; min-height: 44px; font-size: 1.1rem; cursor: pointer;
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 10px; min-width: 44px; min-height: 44px; font-size: 1.1rem; cursor: pointer;
     }
     .iconbtn:hover { border-color: var(--accent); }
 
     main { flex: 1; width: 100%; max-width: 900px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; }
-
     .quick { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
     .quick button {
-      background: var(--panel); color: var(--text);
-      border: 1px solid var(--border); border-radius: 999px;
-      padding: 10px 16px; min-height: 44px; font-size: 0.9rem; cursor: pointer;
+      background: var(--panel); color: var(--text); border: 1px solid var(--border);
+      border-radius: 999px; padding: 10px 16px; min-height: 44px; font-size: 0.9rem; cursor: pointer;
     }
     .quick button:hover { border-color: var(--accent); background: var(--panel-2); }
-
     #messages { flex: 1; display: flex; flex-direction: column; gap: 16px; padding-bottom: 8px; }
-
     .msg { display: flex; gap: 12px; }
-    .msg .avatar {
-      width: 34px; height: 34px; border-radius: 8px; flex: none;
-      display: grid; place-items: center; font-size: 0.9rem; font-weight: 700;
-    }
+    .msg .avatar { width: 34px; height: 34px; border-radius: 8px; flex: none; display: grid; place-items: center; font-size: 0.9rem; font-weight: 700; }
     .msg.user .avatar { background: var(--accent-2); }
     .msg.bot .avatar { background: #2d333b; }
     .bubble {
-      background: var(--panel); border: 1px solid var(--border);
-      border-radius: var(--radius); padding: 14px 16px; max-width: 100%;
-      overflow-wrap: anywhere; white-space: pre-wrap;
+      background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 14px 16px; max-width: 100%; overflow-wrap: anywhere; white-space: pre-wrap;
     }
     .msg.user .bubble { background: var(--panel-2); }
-    .bubble h4 { margin: 10px 0 4px; font-size: 0.95rem; color: var(--accent); }
     .bubble .cursor { display: inline-block; width: 8px; background: var(--accent); animation: blink 1s steps(2) infinite; }
     @keyframes blink { 0%,100% { opacity: 0; } 50% { opacity: 1; } }
-
     .sources { margin-top: 10px; }
     .sources summary { cursor: pointer; color: var(--muted); font-size: 0.82rem; }
-    .source {
-      margin-top: 8px; padding: 10px 12px; border-radius: 10px;
-      background: var(--panel-2); border: 1px solid var(--border); font-size: 0.85rem;
-    }
+    .source { margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--border); font-size: 0.85rem; }
     .source .top { display: flex; justify-content: space-between; gap: 10px; color: var(--muted); margin-bottom: 4px; }
     .badge { background: #24304a; color: #9fc3ff; border-radius: 6px; padding: 1px 8px; font-size: 0.72rem; }
     .snippet { color: var(--muted); max-height: 5.2em; overflow: hidden; }
-
     .empty { color: var(--muted); text-align: center; margin: 12vh auto; max-width: 480px; }
     .empty h2 { color: var(--text); font-weight: 700; }
-
     footer { position: sticky; bottom: 0; background: var(--bg); border-top: 1px solid var(--border); padding: 12px 16px; }
     .composer { width: 100%; max-width: 900px; margin: 0 auto; display: flex; gap: 10px; }
     .composer textarea {
-      flex: 1; resize: none; background: var(--panel); color: var(--text);
-      border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px;
-      font-size: 1rem; font-family: inherit; min-height: 48px; max-height: 140px;
+      flex: 1; resize: none; background: var(--panel); color: var(--text); border: 1px solid var(--border);
+      border-radius: 12px; padding: 12px 14px; font-size: 1rem; font-family: inherit; min-height: 48px; max-height: 140px;
     }
     .composer textarea:focus { outline: none; border-color: var(--accent); }
-    .send {
-      background: var(--accent); color: #fff; border: none; border-radius: 12px;
-      min-width: 56px; min-height: 48px; font-size: 1.2rem; cursor: pointer;
-    }
+    .send { background: var(--accent); color: #fff; border: none; border-radius: 12px; min-width: 56px; min-height: 48px; font-size: 1.2rem; cursor: pointer; }
     .send:disabled { opacity: 0.5; cursor: not-allowed; }
     .disclaimer { text-align: center; color: var(--muted); font-size: 0.72rem; margin-top: 8px; }
-
-    /* Modal */
     .overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.6); display: none; place-items: center; z-index: 20; padding: 16px; }
     .overlay.open { display: grid; }
     .modal { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); width: 100%; max-width: 520px; max-height: 86dvh; overflow: auto; padding: 20px; }
     .modal h3 { margin: 0 0 12px; }
-    .drop {
-      border: 2px dashed var(--border); border-radius: 12px; padding: 24px; text-align: center;
-      color: var(--muted); cursor: pointer;
-    }
+    .drop { border: 2px dashed var(--border); border-radius: 12px; padding: 24px; text-align: center; color: var(--muted); cursor: pointer; }
     .drop:hover, .drop.hover { border-color: var(--accent); color: var(--text); }
     .doclist { margin-top: 16px; display: flex; flex-direction: column; gap: 6px; }
     .doc { display: flex; justify-content: space-between; gap: 10px; padding: 8px 10px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; font-size: 0.85rem; }
     .modal .close { float: right; background: none; border: none; color: var(--muted); font-size: 1.3rem; cursor: pointer; }
-
     @media (max-width: 560px) {
       :root { --font: 17px; }
       header h1 { font-size: 0.95rem; }
-      .status { max-width: 40vw; }
+      .status { max-width: 34vw; }
     }
   </style>
 </head>
 <body>
   <header>
     <div>
-      <h1>Gas Field Support Agent</h1>
-      <div class="sub">Offline · Retrieval-Augmented</div>
+      <h1 id="t-h1">Gaz Sahası Destek Asistanı</h1>
+      <div class="sub" id="t-sub">Çevrimdışı · Bilgi Getirmeli</div>
     </div>
     <div class="spacer"></div>
-    <div class="status" id="status" title="Model status">
+    <div class="status" id="status" title="">
       <span class="dot" id="dot"></span>
-      <span id="statusText">Connecting…</span>
+      <span id="statusText">…</span>
     </div>
-    <button class="iconbtn" id="uploadBtn" title="Manage documents" aria-label="Manage documents">⌸</button>
+    <div class="lang" id="lang" role="group" aria-label="Language">
+      <button data-lang="tr">TR</button>
+      <button data-lang="en">EN</button>
+    </div>
+    <button class="iconbtn" id="uploadBtn" title="Belgeler" aria-label="Belgeler">⌸</button>
   </header>
 
   <main>
     <div class="quick" id="quick"></div>
     <div id="messages">
       <div class="empty" id="empty">
-        <h2>Ask about field procedures</h2>
-        <p>Answers are grounded in the local document store — no internet required.
-           Try a quick question above or type your own below.</p>
+        <h2 id="t-emptyH2">Saha prosedürlerini sorun</h2>
+        <p id="t-emptyP">Cevaplar yerel belge deposuna dayanır — internet gerekmez. Yukarıdan hazır bir soru seçin ya da aşağıya kendinizinkini yazın.</p>
       </div>
     </div>
   </main>
 
   <footer>
     <form class="composer" id="composer">
-      <textarea id="input" placeholder="Ask a question about a procedure…" rows="1" autocomplete="off"></textarea>
+      <textarea id="input" rows="1" autocomplete="off"></textarea>
       <button class="send" id="send" type="submit" aria-label="Send">➤</button>
     </form>
-    <div class="disclaimer">Scenario sample for learning. Not production safety advice.</div>
+    <div class="disclaimer" id="t-disclaimer">Öğrenme amaçlı örnektir. Üretim/güvenlik tavsiyesi değildir.</div>
   </footer>
 
-  <!-- Document modal -->
   <div class="overlay" id="overlay">
     <div class="modal">
       <button class="close" id="closeModal" aria-label="Close">✕</button>
-      <h3>Documents</h3>
-      <div class="drop" id="drop">
-        Drop a <b>.md</b> or <b>.txt</b> file here, or click to choose.<br />
-        <span style="font-size:0.8rem">It is chunked, vectorised and indexed immediately.</span>
-      </div>
+      <h3 id="t-docsTitle">Belgeler</h3>
+      <div class="drop" id="drop"></div>
       <input type="file" id="file" accept=".md,.markdown,.txt" hidden />
       <div class="doclist" id="doclist"></div>
     </div>
   </div>
 
   <script>
+    // ---------- i18n ----------
+    const I18N = {
+      tr: {
+        htmlLang: "tr",
+        h1: "Gaz Sahası Destek Asistanı",
+        sub: "Çevrimdışı · Bilgi Getirmeli",
+        connecting: "Bağlanıyor…", ready: "Çevrimdışı Hazır", loading: "Yükleniyor…", unavailable: "Model kullanılamıyor",
+        emptyH2: "Saha prosedürlerini sorun",
+        emptyP: "Cevaplar yerel belge deposuna dayanır — internet gerekmez. Yukarıdan hazır bir soru seçin ya da aşağıya kendinizinkini yazın.",
+        placeholder: "Bir prosedür hakkında soru sorun…",
+        disclaimer: "Öğrenme amaçlı örnektir. Üretim/güvenlik tavsiyesi değildir.",
+        sources: (n) => `Kaynaklar (${n})`,
+        you: "Sen", ai: "AI",
+        docsTitle: "Belgeler",
+        drop: "Buraya bir <b>.md</b> veya <b>.txt</b> dosyası bırakın ya da tıklayın.<br><span style='font-size:0.8rem'>Anında parçalanır, vektörleştirilir ve indekslenir.</span>",
+        docsSummary: (c, d) => `${d} belgede ${c} parça`,
+        chunks: (n) => `${n} parça`,
+        connErr: (m) => "⚠️ Bağlantı hatası: " + m,
+      },
+      en: {
+        htmlLang: "en",
+        h1: "Gas Field Support Agent",
+        sub: "Offline · Retrieval-Augmented",
+        connecting: "Connecting…", ready: "Offline Ready", loading: "Loading…", unavailable: "Model unavailable",
+        emptyH2: "Ask about field procedures",
+        emptyP: "Answers are grounded in the local document store — no internet required. Try a quick question above or type your own below.",
+        placeholder: "Ask a question about a procedure…",
+        disclaimer: "Scenario sample for learning. Not production safety advice.",
+        sources: (n) => `Sources (${n})`,
+        you: "You", ai: "AI",
+        docsTitle: "Documents",
+        drop: "Drop a <b>.md</b> or <b>.txt</b> file here, or click to choose.<br><span style='font-size:0.8rem'>It is chunked, vectorised and indexed immediately.</span>",
+        docsSummary: (c, d) => `${c} chunk(s) across ${d} document(s)`,
+        chunks: (n) => `${n} chunks`,
+        connErr: (m) => "⚠️ Connection error: " + m,
+      },
+    };
+
+    // Quick actions: localized label + a shared English retrieval query so a
+    // Turkish demo still matches the English knowledge base.
     const QUICK = [
-      "How do I detect a gas leak?",
-      "What PPE is required in H2S areas?",
-      "When should I activate emergency shutdown?",
-      "How is a pipeline pressure test performed?",
+      { tr: "Gaz kaçağını nasıl tespit ederim?", en: "How do I detect a gas leak?", q: "How do I detect a gas leak?" },
+      { tr: "H2S bölgelerinde hangi KKD gerekli?", en: "What PPE is required in H2S areas?", q: "What PPE is required in H2S areas?" },
+      { tr: "Acil durdurmayı ne zaman devreye almalıyım?", en: "When should I activate emergency shutdown?", q: "When should I activate emergency shutdown?" },
+      { tr: "Boru hattı basınç testi nasıl yapılır?", en: "How is a pipeline pressure test performed?", q: "How is a pipeline pressure test performed?" },
     ];
+
+    let lang = localStorage.getItem("lang") || "tr";
+    let lastStatus = null;
 
     const els = {
       messages: document.getElementById("messages"),
@@ -204,6 +210,7 @@
       send: document.getElementById("send"),
       composer: document.getElementById("composer"),
       dot: document.getElementById("dot"),
+      status: document.getElementById("status"),
       statusText: document.getElementById("statusText"),
       overlay: document.getElementById("overlay"),
       uploadBtn: document.getElementById("uploadBtn"),
@@ -211,42 +218,79 @@
       drop: document.getElementById("drop"),
       file: document.getElementById("file"),
       doclist: document.getElementById("doclist"),
+      langWrap: document.getElementById("lang"),
     };
 
-    const history = [];
-    let busy = false;
+    function t() { return I18N[lang]; }
 
-    // --- Quick actions ---
-    for (const q of QUICK) {
-      const b = document.createElement("button");
-      b.textContent = q;
-      b.onclick = () => { els.input.value = q; submit(); };
-      els.quick.appendChild(b);
+    function applyLang() {
+      const d = t();
+      document.documentElement.lang = d.htmlLang;
+      document.getElementById("t-h1").textContent = d.h1;
+      document.getElementById("t-sub").textContent = d.sub;
+      const eH2 = document.getElementById("t-emptyH2"); if (eH2) eH2.textContent = d.emptyH2;
+      const eP = document.getElementById("t-emptyP"); if (eP) eP.textContent = d.emptyP;
+      document.getElementById("t-disclaimer").textContent = d.disclaimer;
+      document.getElementById("t-docsTitle").textContent = d.docsTitle;
+      els.drop.innerHTML = d.drop;
+      els.input.placeholder = d.placeholder;
+      els.uploadBtn.title = d.docsTitle;
+      // quick buttons
+      els.quick.innerHTML = "";
+      for (const item of QUICK) {
+        const b = document.createElement("button");
+        b.textContent = item[lang];
+        b.onclick = () => submit(item[lang], item.q);
+        els.quick.appendChild(b);
+      }
+      // language toggle active state
+      for (const btn of els.langWrap.querySelectorAll("button")) {
+        btn.classList.toggle("active", btn.dataset.lang === lang);
+      }
+      if (lastStatus) renderStatus(lastStatus);
+      if (els.overlay.classList.contains("open")) loadDocs();
     }
 
-    // --- Status stream ---
+    function setLang(next) {
+      if (next === lang) return;
+      lang = next;
+      localStorage.setItem("lang", lang);
+      applyLang();
+    }
+    els.langWrap.addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-lang]");
+      if (btn) setLang(btn.dataset.lang);
+    });
+
+    // ---------- Status ----------
+    function renderStatus(s) {
+      const d = t();
+      let label = d.connecting;
+      if (s.state === "ready") label = d.ready + (s.model ? " · " + s.model : "");
+      else if (s.state === "unavailable") label = d.unavailable;
+      else if (s.state === "starting" || s.state === "idle") label = d.loading;
+      els.statusText.textContent = label;
+      els.status.title = s.message || "";
+      els.dot.className = "dot " + (s.state === "ready" ? "ready" : s.state === "unavailable" ? "unavailable" : "starting");
+    }
     function connectStatus() {
       const es = new EventSource("/api/status/stream");
-      es.onmessage = (e) => {
-        try {
-          const s = JSON.parse(e.data);
-          els.statusText.textContent = s.message || s.state;
-          els.dot.className = "dot " + (s.state === "ready" ? "ready" : s.state === "unavailable" ? "unavailable" : "starting");
-        } catch {}
-      };
+      es.onmessage = (e) => { try { lastStatus = JSON.parse(e.data); renderStatus(lastStatus); } catch {} };
       es.onerror = () => { els.dot.className = "dot unavailable"; };
     }
-    connectStatus();
 
-    // --- Composer ---
+    // ---------- Composer ----------
     els.input.addEventListener("input", () => {
       els.input.style.height = "auto";
       els.input.style.height = Math.min(els.input.scrollHeight, 140) + "px";
     });
     els.input.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(); }
+      if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(els.input.value); }
     });
-    els.composer.addEventListener("submit", (e) => { e.preventDefault(); submit(); });
+    els.composer.addEventListener("submit", (e) => { e.preventDefault(); submit(els.input.value); });
+
+    const history = [];
+    let busy = false;
 
     function addMessage(role, text) {
       if (els.empty) { els.empty.remove(); els.empty = null; }
@@ -254,7 +298,7 @@
       wrap.className = "msg " + (role === "user" ? "user" : "bot");
       const avatar = document.createElement("div");
       avatar.className = "avatar";
-      avatar.textContent = role === "user" ? "You" : "AI";
+      avatar.textContent = role === "user" ? t().you : t().ai;
       const bubble = document.createElement("div");
       bubble.className = "bubble";
       bubble.textContent = text || "";
@@ -264,8 +308,10 @@
       return bubble;
     }
 
-    async function submit() {
-      const question = els.input.value.trim();
+    // question = text shown in the bubble; retrievalQuery = text used to search
+    // the (English) knowledge base. For free-typed input they are the same.
+    async function submit(question, retrievalQuery) {
+      question = (question || "").trim();
       if (!question || busy) return;
       busy = true; els.send.disabled = true;
       els.input.value = ""; els.input.style.height = "auto";
@@ -276,13 +322,14 @@
       cursor.className = "cursor"; cursor.innerHTML = "&nbsp;";
       bubble.appendChild(cursor);
 
-      let answer = "";
-      let sources = [];
+      let answer = "", sources = [];
       try {
         const res = await fetch("/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ question, history: history.slice(-6) }),
+          // UI text is bilingual, but answers are always generated in English:
+          // the small offline models produce reliable English, not Turkish.
+          body: JSON.stringify({ question, retrievalQuery: retrievalQuery || question, lang: "en", history: history.slice(-6) }),
         });
         const reader = res.body.getReader();
         const decoder = new TextDecoder();
@@ -299,20 +346,14 @@
             const evt = JSON.parse(line.slice(6));
             if (evt.type === "sources") sources = evt.sources;
             else if (evt.type === "token") {
-              answer += evt.text;
-              bubble.textContent = answer;
-              bubble.appendChild(cursor);
+              answer += evt.text; bubble.textContent = answer; bubble.appendChild(cursor);
               bubble.scrollIntoView({ behavior: "auto", block: "end" });
-            } else if (evt.type === "error") {
-              answer += "\n\n⚠️ " + evt.message;
-              bubble.textContent = answer;
-            }
+            } else if (evt.type === "error") { answer += "\n\n⚠️ " + evt.message; bubble.textContent = answer; }
           }
         }
       } catch (err) {
-        bubble.textContent = "⚠️ Connection error: " + err.message;
+        bubble.textContent = t().connErr(err.message);
       }
-
       cursor.remove();
       renderAnswer(bubble, answer, sources);
       history.push({ role: "user", content: question });
@@ -326,27 +367,25 @@
         const det = document.createElement("details");
         det.className = "sources";
         const sum = document.createElement("summary");
-        sum.textContent = `Sources (${sources.length})`;
+        sum.textContent = t().sources(sources.length);
         det.appendChild(sum);
         for (const s of sources) {
-          const d = document.createElement("div");
-          d.className = "source";
+          const el = document.createElement("div");
+          el.className = "source";
           const rel = Math.round((s.score || 0) * 100);
-          d.innerHTML = `<div class="top"><span>${escapeHtml(s.title)}</span>` +
-            `<span class="badge">${rel}%</span></div>` +
+          el.innerHTML = `<div class="top"><span>${escapeHtml(s.title)}</span><span class="badge">${rel}%</span></div>` +
             `<div class="snippet">${escapeHtml(s.content)}</div>`;
-          det.appendChild(d);
+          det.appendChild(el);
         }
         bubble.appendChild(det);
       }
     }
 
     function escapeHtml(str) {
-      return String(str).replace(/[&<>"']/g, (c) =>
-        ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      return String(str).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     }
 
-    // --- Document modal ---
+    // ---------- Documents modal ----------
     els.uploadBtn.onclick = () => { els.overlay.classList.add("open"); loadDocs(); };
     els.closeModal.onclick = () => els.overlay.classList.remove("open");
     els.overlay.onclick = (e) => { if (e.target === els.overlay) els.overlay.classList.remove("open"); };
@@ -359,8 +398,7 @@
     async function uploadFile(file) {
       const content = await file.text();
       const res = await fetch("/api/upload", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
+        method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ filename: file.name, content }),
       });
       const data = await res.json();
@@ -374,15 +412,19 @@
       els.doclist.innerHTML = "";
       const header = document.createElement("div");
       header.style.cssText = "color:var(--muted);font-size:0.8rem;margin-top:6px";
-      header.textContent = `${data.count} chunk(s) across ${data.documents.length} document(s)`;
+      header.textContent = t().docsSummary(data.count, data.documents.length);
       els.doclist.appendChild(header);
-      for (const d of data.documents) {
+      for (const dcm of data.documents) {
         const row = document.createElement("div");
         row.className = "doc";
-        row.innerHTML = `<span>${escapeHtml(d.title)}</span><span class="badge">${d.chunks} chunks</span>`;
+        row.innerHTML = `<span>${escapeHtml(dcm.title)}</span><span class="badge">${t().chunks(dcm.chunks)}</span>`;
         els.doclist.appendChild(row);
       }
     }
+
+    // ---------- Init ----------
+    applyLang();
+    connectStatus();
   </script>
 </body>
 </html>

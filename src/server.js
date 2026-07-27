@@ -60,11 +60,15 @@ export function createApp({ store, model, embeddingClient = null }) {
 
   // --- Chat (streamed) ---
   app.post("/api/chat", async (req, res) => {
-    const { question, history } = req.body || {};
+    const { question, history, lang, retrievalQuery } = req.body || {};
     if (!question || typeof question !== "string") {
       res.status(400).json({ error: "Missing 'question'." });
       return;
     }
+    const options = {
+      lang: lang === "tr" ? "tr" : "en",
+      retrievalQuery: typeof retrievalQuery === "string" ? retrievalQuery : undefined,
+    };
     openSse(res);
     // Detect a real client disconnect: response 'close' before we finished
     // writing. (req 'close' fires when the body is consumed, not on disconnect.)
@@ -73,7 +77,11 @@ export function createApp({ store, model, embeddingClient = null }) {
       if (!res.writableEnded) aborted = true;
     });
     try {
-      for await (const event of engine.ask(question, Array.isArray(history) ? history : [])) {
+      for await (const event of engine.ask(
+        question,
+        Array.isArray(history) ? history : [],
+        options
+      )) {
         if (aborted) break;
         sendSse(res, event);
       }

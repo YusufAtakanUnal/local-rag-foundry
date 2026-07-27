@@ -40,9 +40,10 @@ export function buildContextBlock(chunks) {
  * @param {string} question
  * @param {Array} chunks - retrieved context chunks
  * @param {Array<{role:string, content:string}>} [history] - prior turns
+ * @param {"en"|"tr"} [lang] - language the answer should be written in
  * @returns {Array<{role:string, content:string}>}
  */
-export function buildMessages(question, chunks, history = []) {
+export function buildMessages(question, chunks, history = [], lang = "en") {
   const context = buildContextBlock(chunks);
   const messages = [{ role: "system", content: SYSTEM_PROMPT }];
 
@@ -53,9 +54,14 @@ export function buildMessages(question, chunks, history = []) {
     }
   }
 
+  const langLine =
+    lang === "tr"
+      ? "\n\nÖNEMLİ: Yanıtın tamamını TÜRKÇE yaz (başlıklar dahil)."
+      : "\n\nIMPORTANT: Write the entire answer in ENGLISH.";
+
   messages.push({
     role: "user",
-    content: `Context documents:\n\n${context}\n\n---\n\nQuestion: ${question}\n\nAnswer using ONLY the context above.`,
+    content: `Context documents:\n\n${context}\n\n---\n\nQuestion: ${question}\n\nAnswer using ONLY the context above.${langLine}`,
   });
 
   return messages;
