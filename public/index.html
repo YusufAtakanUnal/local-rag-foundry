@@ -327,10 +327,9 @@
         const res = await fetch("/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          // UI text is bilingual, but answers are requested in English: the
-          // small offline models tested produce reliable English, not coherent
-          // Turkish. The backend's Turkish translate-then-show path (lang:"tr")
-          // stays available for when a capable multilingual model is used.
+          // Answers are requested in English (reliable on the small offline
+          // models); the presenter translates to Turkish live. The UI itself
+          // stays fully bilingual via the TR/EN toggle.
           body: JSON.stringify({ question, retrievalQuery: retrievalQuery || question, lang: "en", history: history.slice(-6) }),
         });
         const reader = res.body.getReader();
